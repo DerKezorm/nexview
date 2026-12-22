@@ -155,11 +155,14 @@ async def _stand(
     # Pfad der *Hauptfassung* mit, und ``apply_status`` ueberschreibt ihn
     # nur bei einem Treffer - ungefiltert stuende hier bei jedem Film der
     # 1080p-Pfad als vermeintlicher 4K-Ablageort.
+    #
+    # ``getattr``, weil Filmografie-Eintraege (``PersonCredit``) keinen Pfad
+    # kennen: Ein blosses ``.path`` liess die Personenseite mit 500 scheitern.
     pfade = (
         {
-            eintrag.tmdb_id: eintrag.path
+            eintrag.tmdb_id: pfad
             for eintrag in ergebnis.items
-            if eintrag.tmdb_id in in_bibliothek and eintrag.path
+            if eintrag.tmdb_id in in_bibliothek and (pfad := getattr(eintrag, "path", None))
         }
         if fuer_admin
         else {}

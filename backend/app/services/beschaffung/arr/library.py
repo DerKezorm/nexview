@@ -195,12 +195,13 @@ def _gesendete_staffeln(item: MediaItem) -> frozenset[int]:
 
     Nur die Titelseite traegt die Staffeln mit Datum; Entdecken, Stoebern und
     Merkliste nicht. Dort bleibt die Menge leer, und eine Staffel ganz ohne
-    Datei zaehlt nur mit Sonarrs eigenem Beleg als Luecke.
+    Datei zaehlt nur mit Sonarrs eigenem Beleg als Luecke. Filmografie-Eintraege
+    (``PersonCredit``) haben das Feld gar nicht.
     """
     heute = date.today().isoformat()
     return frozenset(
         staffel.season_number
-        for staffel in item.seasons or []
+        for staffel in getattr(item, "seasons", None) or []
         if staffel.air_date and staffel.air_date <= heute
     )
 
@@ -311,7 +312,9 @@ async def apply_status(
             updated = []
             for item in items:
                 # Erst ueber die TVDB-Id, sonst ueber den normalisierten Titel.
-                entry = by_tvdb.get(item.tvdb_id) if item.tvdb_id else None
+                # Filmografie-Eintraege kennen keine TVDB-Id.
+                tvdb_id = getattr(item, "tvdb_id", None)
+                entry = by_tvdb.get(tvdb_id) if tvdb_id else None
                 if entry is None:
                     entry = treffer_nach_titel(
                         by_title, item.title, jahr_aus(item.release_date)

@@ -207,8 +207,10 @@ async def _mit_status(db, settings, media_type: str, eintraege: list, user=None)
             # Nur setzen, wo das Ziel das Feld ueberhaupt kennt: Durch diese
             # Funktion laufen auch Filmografie-Eintraege, und Pydantic laesst
             # kein undeklariertes Feld zu - genau daran ist die Personenseite
-            # schon einmal mit 500 gescheitert.
-            if fuer_admin and quelle.path and hasattr(ziel, "path"):
+            # schon einmal mit 500 gescheitert. ⚠️ Die Frage steht **vor** dem
+            # Lesen: Die Quelle ist dieselbe Form, und ein fehlendes Feld brach
+            # hier still ab - ab dem zweiten Titel blieb der Zustand leer.
+            if fuer_admin and hasattr(ziel, "path") and quelle.path:
                 ziel.path = quelle.path
     except Exception as fehler:  # noqa: BLE001 - Badges sind Beiwerk, keine Bedingung
         # Diagnose-Stufe, siehe calendar.py: haeufiger Weg, harmlose Folge, aber der

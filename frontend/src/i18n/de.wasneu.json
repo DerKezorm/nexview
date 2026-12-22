@@ -1005,6 +1005,21 @@
         "small": [
           "Sonst ändert sich nichts, auch nicht an der Datenbank."
         ]
+      },
+      "1.11.4": {
+        "lead": "Eine Fehlerbehebung: Personenseiten laden wieder und zeigen, was du schon hast.",
+        "sections": [
+          {
+            "title": "Personenseiten laden wieder",
+            "where": "Seite einer Person, zum Beispiel nach einem Klick auf die Besetzung",
+            "body": "War eine zweite Fassung wie 4K eingerichtet, konnte die Seite einer Person mit „Auf dem Server ist ein Fehler aufgetreten“ enden. Mit nexcrate traf das Administratoren, mit Radarr und Sonarr alle, die die zweite Fassung anfragen dürfen. Außerdem standen dort Titel, die längst vorliegen, teils als nicht angefragt. Beides ist behoben."
+          }
+        ],
+        "smallTitle": "Außerdem",
+        "small": [
+          "Hält der Browser noch die alten Symbole von vor 1.11.3, lädt er jetzt die neuen.",
+          "An der Datenbank ändert sich nichts."
+        ]
       }
     }
   }

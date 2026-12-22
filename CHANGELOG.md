@@ -12,6 +12,21 @@ tag exists for it.
 
 ---
 
+## 1.11.4 – 22.12.2026
+
+### Fixed
+
+- **Person pages load again.** With a second version set up, such as 4K, the
+  page of an actor or director could end in "The server ran into an error".
+  With nexcrate this hit administrators, with Radarr and Sonarr everyone who
+  may request the second version. (#19)
+- **Person pages show what you already have.** Titles in the library could
+  stand there as not requested: with Radarr and Sonarr for everyone, with
+  nexcrate for administrators from the second title on.
+- **Old icons in the browser cache are passed by.** The icon addresses carry a
+  version now, so a browser that still holds the icons from before 1.11.3
+  loads the new ones.
+
 ## 1.11.3 – 21.11.2026
 
 ### Fixed

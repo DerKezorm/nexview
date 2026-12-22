@@ -1005,6 +1005,21 @@
         "small": [
           "Nothing else changes, the database neither."
         ]
+      },
+      "1.11.4": {
+        "lead": "A fix: person pages load again and show what you already have.",
+        "sections": [
+          {
+            "title": "Person pages load again",
+            "where": "Page of a person, for example after a click on the cast",
+            "body": "With a second version such as 4K set up, the page of a person could end in “The server ran into an error”. With nexcrate this hit administrators, with Radarr and Sonarr everyone who may request the second version. Titles you already have could also stand there as not requested. Both are fixed."
+          }
+        ],
+        "smallTitle": "Also",
+        "small": [
+          "A browser that still holds the old icons from before 1.11.3 now loads the new ones.",
+          "The database does not change."
+        ]
       }
     }
   }

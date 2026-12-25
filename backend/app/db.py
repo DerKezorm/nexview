@@ -12,6 +12,7 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import __version__
@@ -28,7 +29,19 @@ _settings = get_settings()
 
 #: Wie viele Verbindungen der Vorrat zum Wiederverwenden aufhebt. Mehr als
 #: diese duerfen jederzeit offen sein, siehe ``max_overflow`` unten.
+#: ⚠️ Sie bleiben auch im Leerlauf offen, und das zaehlt: Schliesst die
+#: **letzte** Verbindung, raeumt SQLite das Schreibprotokoll (``-wal``) weg,
+#: und der naechste Schreiber legt es neu an - mit der Schreibsperre in der
+#: Hand und mit Warten auf die Platte. Der Vorrat verhindert das von selbst;
+#: wer ihn durch ``NullPool`` ersetzt, holt sich das zurueck
+#: (``test_langsame_platte.py``).
 VORRAT_PLAETZE = 5
+
+#: So lange wartet ein gewoehnlicher Schreiber auf den davor.
+WARTEN_MS = 5000
+
+#: So lange wartet ein blosser Vermerk, siehe ``vermerken``.
+VERMERK_WARTEN_MS = 250
 
 # ⚠️ **``max_overflow=-1``: Der Vorrat hat keine Obergrenze, und das muss so
 # bleiben.** Mit dem Standard (fuenf Plaetze plus zehn Ueberlauf) blieb Nexview
@@ -73,7 +86,20 @@ def _configure_sqlite(dbapi_connection, _connection_record) -> None:
     # ``timeout`` uebergibt oder den Treiber wechselt, verloere den Schutz
     # unbemerkt. Deshalb steht der Wert hier ausdruecklich. 5000 ms decken
     # die gemessenen 8 bis 16 ms einer Taktrunde weit ab.
-    cursor.execute("PRAGMA busy_timeout=5000")
+    cursor.execute(f"PRAGMA busy_timeout={WARTEN_MS}")
+    # ⚠️ **Ohne diese Zeile gilt FULL, und dann wartet jedes Speichern auf die
+    # Platte, waehrend es die Schreibsperre haelt.** Auf einem NAS, dessen
+    # Platten gerade schlafen oder ausgelastet sind, dauert das Sekunden; der
+    # naechste Schreiber gibt nach ``busy_timeout`` mit "database is locked"
+    # auf. Mit WAL genuegt NORMAL: Auf die Platte gewartet wird nur noch beim
+    # Zurueckschreiben des Protokolls in die Datenbank (rund alle 4 MB).
+    #
+    # Der Preis: Faellt der **Strom** aus, koennen die letzten Aenderungen vor
+    # dem Ausfall fehlen. Kaputt geht dabei nichts, die Datenbank ist danach
+    # auf einem etwas aelteren, in sich stimmigen Stand. Ein Absturz oder ein
+    # Neustart nur von Nexview verliert nichts, denn geschrieben ist dann
+    # schon, nur noch nicht auf die Platte gezwungen.
+    cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.close()
 
 
@@ -123,6 +149,43 @@ def _fremdschluessel_sicherstellen(dbapi_connection, _connection_record, _proxy)
 
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
+
+
+def _gesperrt(fehler: OperationalError) -> bool:
+    """Haelt gerade ein anderer die Schreibsperre? Der Fehlercode von SQLite, nicht der Wortlaut."""
+    return (getattr(fehler.orig, "sqlite_errorcode", 0) & 0xFF) == sqlite3.SQLITE_BUSY
+
+
+def vermerken(db: Session, schreiben: Callable[[], object]) -> bool:
+    """Etwas festhalten, auf das niemand wartet, etwa "zuletzt benutzt".
+
+    Haelt ein anderer die Schreibsperre, entfaellt der Vermerk nach einem
+    Moment (``VERMERK_WARTEN_MS``), und die Anfrage, die ja nur lesen will,
+    geht weiter. Vorher wartete sie die vollen fuenf Sekunden und endete dann
+    mit einem Serverfehler. Der Rueckgabewert sagt, ob es geklappt hat.
+
+    ⚠️ **Nur fuer Entbehrliches und nur, solange in dieser Sitzung noch nichts
+    anderes ansteht**: Entfaellt der Vermerk, wird sie zurueckgerollt.
+
+    ⚠️ Die kurze Wartezeit gilt je Verbindung, und die geht danach zurueck in
+    den Vorrat. Sie muss deshalb **vor** ``commit`` und ``rollback`` wieder
+    lang sein, sonst scheiterte der naechste Schreiber nach einer
+    Viertelsekunde (dieselbe Falle wie bei ``foreign_keys`` darueber).
+    """
+    verbindung = db.connection()
+    verbindung.exec_driver_sql(f"PRAGMA busy_timeout={VERMERK_WARTEN_MS}")
+    try:
+        schreiben()
+        db.flush()
+    except OperationalError as fehler:
+        verbindung.exec_driver_sql(f"PRAGMA busy_timeout={WARTEN_MS}")
+        db.rollback()
+        if not _gesperrt(fehler):
+            raise
+        return False
+    verbindung.exec_driver_sql(f"PRAGMA busy_timeout={WARTEN_MS}")
+    db.commit()
+    return True
 
 
 @event.listens_for(SessionLocal, "after_flush")

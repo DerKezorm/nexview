@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..db import vermerken
 from ..models import ApiKey, Role, User, utcnow
 
 logger = logging.getLogger(__name__)
@@ -216,8 +217,12 @@ def _nutzung_vermerken(db: Session, eintrag: ApiKey) -> None:
     if zuletzt is not None and jetzt - zuletzt < NUTZUNG_MERKEN_AB:
         return
 
-    eintrag.last_used_at = jetzt
-    db.commit()
+    def schreiben() -> None:
+        eintrag.last_used_at = jetzt
+
+    # Entbehrlich: Ein Dashboard, das nur lesen will, soll nicht scheitern,
+    # weil gerade ein anderer schreibt. Die naechste Anfrage holt es nach.
+    vermerken(db, schreiben)
 
 
 #: Die einzige Adresse, die ein Nur-Lese-Schluessel trotzdem beschreiben darf.

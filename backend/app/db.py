@@ -177,12 +177,14 @@ def vermerken(db: Session, schreiben: Callable[[], object]) -> bool:
     try:
         schreiben()
         db.flush()
-    except OperationalError as fehler:
+    except BaseException as fehler:
+        # ⚠️ Jeder Fehler, nicht nur der von SQLite: Sonst ginge die Verbindung
+        # mit der kurzen Wartezeit zurueck in den Vorrat.
         verbindung.exec_driver_sql(f"PRAGMA busy_timeout={WARTEN_MS}")
         db.rollback()
-        if not _gesperrt(fehler):
-            raise
-        return False
+        if isinstance(fehler, OperationalError) and _gesperrt(fehler):
+            return False
+        raise
     verbindung.exec_driver_sql(f"PRAGMA busy_timeout={WARTEN_MS}")
     db.commit()
     return True

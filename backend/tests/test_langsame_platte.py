@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text, update
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 import app.db as db_modul
 from app.config import get_settings
@@ -147,3 +147,23 @@ def test_ein_vermerk_wartet_kurz_und_der_naechste_schreiber_wieder_lang(admin_cl
     with SessionLocal() as db, pytest.raises(OperationalError, match="no such table"):
         vermerken(db, lambda: db.execute(text("UPDATE gibt_es_nicht SET x = 1")))
     assert _wartezeiten_im_vorrat() == {db_modul.WARTEN_MS}, "nach einem echten Fehler"
+
+    # Was kein Datenbankfehler ist, und einer, der nicht von einer Sperre kommt:
+    # Beides soll beim Aufrufer ankommen, und nichts davon soll stehen bleiben.
+    def scheitern() -> None:
+        db.execute(update(User).values(username="x"))
+        raise ValueError("mit Absicht")
+
+    with SessionLocal() as db:
+        with pytest.raises(ValueError, match="mit Absicht"):
+            vermerken(db, scheitern)
+        assert db.query(User).filter(User.username == "x").count() == 0, "zurueckgerollt"
+    assert _wartezeiten_im_vorrat() == {db_modul.WARTEN_MS}, "nach einem Fehler im Aufruf"
+
+    # Hier scheitert erst das ``flush`` in ``vermerken``, nicht der Aufruf selbst.
+    def ohne_namen() -> None:
+        db.query(User).first().username = None
+
+    with SessionLocal() as db, pytest.raises(IntegrityError):
+        vermerken(db, ohne_namen)
+    assert _wartezeiten_im_vorrat() == {db_modul.WARTEN_MS}, "nach einer verletzten Regel"

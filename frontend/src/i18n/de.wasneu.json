@@ -1020,6 +1020,21 @@
           "Hält der Browser noch die alten Symbole von vor 1.11.3, lädt er jetzt die neuen.",
           "An der Datenbank ändert sich nichts."
         ]
+      },
+      "1.11.5": {
+        "lead": "Eine Fehlerbehebung: Eine langsame Platte unter Nexview sperrt niemanden mehr aus.",
+        "sections": [
+          {
+            "title": "Keine Fehler mehr bei langsamer Platte",
+            "where": "Überall, vor allem auf einem NAS mit schlafenden oder stark beschäftigten Platten",
+            "body": "Jedes Speichern wartete bisher darauf, dass die Platte fertig war, und hielt so lange alle anderen auf. Dauerte das länger als fünf Sekunden, endete eine Anfrage oder eine Einstellung mit „Auf dem Server ist ein Fehler aufgetreten“. Nexview wartet jetzt nur noch selten auf die Platte. Fällt der Strom aus, können dafür die letzten Änderungen davor fehlen, beschädigt wird die Datenbank dadurch nicht."
+          }
+        ],
+        "smallTitle": "Außerdem",
+        "small": [
+          "Apps und Dashboards mit einem Zugriffs-Schlüssel lesen weiter, auch während Nexview gerade etwas speichert. „Zuletzt benutzt“ wird dann mit der nächsten Anfrage vermerkt.",
+          "Am Aufbau der Datenbank ändert sich nichts."
+        ]
       }
     }
   }

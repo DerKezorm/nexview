@@ -1020,6 +1020,21 @@
           "A browser that still holds the old icons from before 1.11.3 now loads the new ones.",
           "The database does not change."
         ]
+      },
+      "1.11.5": {
+        "lead": "A fix: a slow disk under Nexview no longer locks anyone out.",
+        "sections": [
+          {
+            "title": "No more errors on a slow disk",
+            "where": "Everywhere, above all on a NAS whose disks sleep or are very busy",
+            "body": "Every save used to wait until the disk was done, and held up everyone else for as long. When that took more than five seconds, a request or a setting ended in “The server ran into an error”. Nexview now waits for the disk only rarely. In return, a power cut can cost the last changes before it; it does not damage the database."
+          }
+        ],
+        "smallTitle": "Also",
+        "small": [
+          "Apps and dashboards with an access key keep reading while Nexview is saving something. “Last used” is then noted with the next request.",
+          "The layout of the database does not change."
+        ]
       }
     }
   }

@@ -12,6 +12,22 @@ tag exists for it.
 
 ---
 
+## 1.11.5 – 25.12.2026
+
+### Fixed
+
+- **A slow disk no longer locks everyone out.** Every save waited for the disk
+  while it held the write lock of the database. On a NAS whose disks sleep or
+  are busy that took seconds, and after five of them the next one to save got
+  "database is locked", shown as "The server ran into an error". The database
+  now runs with `synchronous=NORMAL`: Nexview waits for the disk only when the
+  write-ahead log goes back into the database. After a power cut the last
+  changes before it can be missing; the database stays intact. A crash or
+  restart of Nexview alone loses nothing.
+- **Reading with an API key no longer waits for someone who is saving.** "Last
+  used" is only a note now: if the database is busy, the next request writes
+  it.
+
 ## 1.11.4 – 22.12.2026
 
 ### Fixed

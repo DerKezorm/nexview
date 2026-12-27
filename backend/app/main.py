@@ -610,8 +610,12 @@ def _mount_frontend(directory: Path, index_inhalt: str | None) -> None:
         if full_path == "api" or full_path.startswith("api/"):
             raise StarletteHTTPException(status_code=404, detail="Not Found")
 
-        candidate = directory / full_path
-        if full_path and candidate.is_file():
+        # Den Pfad aufloesen und sicherstellen, dass er im Frontend-Ordner
+        # bleibt - sonst koennte "..%2f..%2f" aus dem Ordner ausbrechen und
+        # beliebige Dateien des Servers ausliefern (Path Traversal).
+        basis = directory.resolve()
+        candidate = (basis / full_path).resolve()
+        if full_path and candidate.is_file() and (candidate == basis or basis in candidate.parents):
             # ⚠️ Der Service Worker und das Manifest tragen keinen Hash im
             # Namen und aendern sich mit jedem Update. Ein Browser, der sie
             # aus seinem Zwischenspeicher nimmt, liefe mit einem Worker von

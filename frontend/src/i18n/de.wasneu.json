@@ -1035,6 +1035,27 @@
           "Apps und Dashboards mit einem Zugriffs-Schlüssel lesen weiter, auch während Nexview gerade etwas speichert. „Zuletzt benutzt“ wird dann mit der nächsten Anfrage vermerkt.",
           "Am Aufbau der Datenbank ändert sich nichts."
         ]
+      },
+      "1.12.0": {
+        "lead": "Nexview schickt Mitteilungen jetzt direkt an die iPhone- und iPad-App. Was ankommt, wählt jedes Gerät für sich.",
+        "sections": [
+          {
+            "title": "Mitteilungen in der App",
+            "where": "Nexview-App › Einstellungen › Mitteilungen",
+            "body": "Dein Titel ist da, eine Anfrage wartet auf dich, jemand hat auf dein Ticket geantwortet: Die App meldet es, auch wenn sie zu ist. Eingeschaltet wird das in der App, und dort steht jede Art mit einem eigenen Schalter. Beim ersten Mal gilt, was du im Profil für den Browser gewählt hast, danach sind beide getrennt. Ein Tipp öffnet den Titel, das Ticket oder die Liste, um die es geht. Dafür braucht es eine Version der App, die Mitteilungen kann."
+          },
+          {
+            "title": "Verschlüsselt bis aufs Gerät",
+            "where": "Umgebungsvariable NEXVIEW_PUSH_RELAY",
+            "body": "Apple nimmt Mitteilungen nur vom Hersteller der App an, deshalb gehen sie über push.nexapps.dev. Nexview versiegelt jede für genau ein Gerät: Weder dieser Dienst noch Apple können sie lesen. Solange kein Gerät Mitteilungen eingeschaltet hat, spricht Nexview den Dienst nicht an. Leer eingetragen ist er ganz aus."
+          }
+        ],
+        "smallTitle": "Außerdem",
+        "small": [
+          "Kinder bekommen keine Mitteilungen in der App, ihre Wünsche gehen wie bisher an die Eltern.",
+          "Wer einen Zugriffs-Schlüssel widerruft, beendet damit auch auf älteren Installationen die Rückmeldungen an Home Assistant.",
+          "Am Aufbau der Datenbank ändert sich nichts."
+        ]
       }
     }
   }

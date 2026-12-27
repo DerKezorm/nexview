@@ -1035,6 +1035,27 @@
           "Apps and dashboards with an access key keep reading while Nexview is saving something. “Last used” is then noted with the next request.",
           "The layout of the database does not change."
         ]
+      },
+      "1.12.0": {
+        "lead": "Nexview now sends notifications straight to the iPhone and iPad app. Each device chooses what arrives.",
+        "sections": [
+          {
+            "title": "Notifications in the app",
+            "where": "Nexview app › Settings › Notifications",
+            "body": "Your title is here, a request waits for you, someone answered your ticket: the app tells you, even when it is closed. You switch it on in the app, where every kind has a switch of its own. The first time it follows what you chose for the browser in your profile; after that the two are separate. A tap opens the title, the ticket or the list it is about. This needs a version of the app that knows notifications."
+          },
+          {
+            "title": "Sealed all the way to the device",
+            "where": "Environment variable NEXVIEW_PUSH_RELAY",
+            "body": "Apple takes notifications only from the maker of the app, so they pass through push.nexapps.dev. Nexview seals each one for exactly one device: neither that service nor Apple can read it. As long as no device has notifications switched on, Nexview does not contact the service. Left empty, it is off altogether."
+          }
+        ],
+        "smallTitle": "Also",
+        "small": [
+          "Children get no notifications in the app; their wishes go to the parents as before.",
+          "Revoking an access key now ends the callback to Home Assistant on older installations as well.",
+          "The layout of the database does not change."
+        ]
       }
     }
   }

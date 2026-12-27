@@ -12,7 +12,7 @@ tag exists for it.
 
 ---
 
-## Unreleased
+## 1.12.0 – 27.12.2026
 
 ### Added
 

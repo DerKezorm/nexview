@@ -123,6 +123,9 @@ Plex is optional. Connect one and four things arrive:
 - Web push to your own phone, tablet and laptop, with the same per-event switches as
   e-mail: encrypted end to end, signed with a key Nexview generates once, arriving even
   while Nexview is closed. On iPhone and iPad via the Home Screen; needs https
+- Notifications on the iPhone and iPad app, chosen per device. Apple only takes them from
+  the maker of the app, so they pass through a relay; they are sealed for the device before
+  they leave Nexview, and neither the relay nor Apple can read them
 - Seven notification channels for the installation as a whole: ntfy, Gotify, Telegram,
   Discord, a plain webhook, [Apprise](https://github.com/caronc/apprise) and e-mail.
   Each inbox picks its own events, language and urgency
@@ -344,6 +347,7 @@ copy `.env.example` to `.env`:
 | `NEXVIEW_FRAME_ANCESTORS` | Who may put Nexview in a frame: `none` (default), `self`, or an origin. See below. |
 | `NEXVIEW_IMG_SOURCES` | Extra image hosts, space separated. Only needed if calendar posters stay blank. See below. |
 | `NEXVIEW_SEERR_PORT` | Port of the Seerr-compatible API (1024–65535). When set, it overrides the port in the settings and switches the API on by default; switching it off in the app still wins. For app catalogs such as TrueNAS. See "Seerr-compatible API". |
+| `NEXVIEW_PUSH_RELAY` | Relay for notifications to the iPhone app (default: `https://push.nexapps.dev`). Set it to nothing to switch them off. It is only contacted once a device has turned notifications on, and it cannot read them. |
 | `NEXVIEW_BETREIBER` | Emergency exit: the **username** of the account that owns this installation. Normally unset — the account from the setup wizard owns it. Only needed if the owner locks themselves out. See below. |
 
 **No TMDB, Radarr or Sonarr keys belong in `.env`** — you enter those in the app.

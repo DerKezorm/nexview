@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    delete,
     event,
     text,
 )
@@ -2749,6 +2750,10 @@ class ChannelKind(str, enum.Enum):
     # Menschen (``user_id``) und bekommt, was ihn angeht, gefiltert ueber die
     # ``push_*``-Haken an seinem Konto. Die Kanalverwaltung weist die Art ab.
     webpush = "webpush"
+    # Die zweite, die sich selbst anmeldet: ein iPhone oder iPad mit der eigenen
+    # App (``services/app_push.py``). Anders als beim Browser haengt die Auswahl
+    # am **Geraet** (``ChannelTarget.events``), nicht an den Haken des Kontos.
+    app = "app"
 
 
 class ChannelTarget(Base):
@@ -2827,6 +2832,14 @@ class ChannelTarget(Base):
     topic: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     address: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     subject: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    # ⚠️ **Ein Geraet der eigenen App** (``ChannelKind.app``) belegt diese Spalten
+    # anders, damit es ohne neue Tabelle auskommt: ``topic`` ist die Kennung des
+    # Geraets, ``password`` das versiegelte Ticket fuer das Relay, ``address``
+    # die Pruefsumme davon (Tickets sind verschluesselt nicht vergleichbar) und
+    # ``token`` der oeffentliche Schluessel des Geraets, ein Geheimnis ist er
+    # nicht. Abgemeldet heisst: Ticket und Schluessel leer, ``verified`` aus; die
+    # Zeile bleibt, denn an ihr haengt die Auswahl.
+    #
     # Telegram: der Chat und - bei Gruppen mit Themen - das Thema darin.
     chat_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     thread_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
@@ -2858,8 +2871,13 @@ class ChannelTarget(Base):
     # ``{"request_pending": "high"}`` - was nicht drinsteht, ist aus. Bewusst
     # eine Spalte statt zweier je Meldung: die Liste der Meldungen waechst,
     # die Tabelle soll es nicht.
+    #
+    # Bei einem Geraet der eigenen App die Auswahl dort: ``{"watch": true}``.
     events: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
+    # Bei einem Geraet der eigenen App die **letzte** Anmeldung, nicht die erste:
+    # Es meldet sich bei jedem Start, und wer zu viele hat, verliert das am
+    # laengsten nicht gemeldete (``app_push.HOECHSTENS``).
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
     parent: Mapped[ChannelTarget | None] = relationship(
@@ -2908,6 +2926,10 @@ class ChannelMessage(Base):
     type: Mapped[NotificationType] = mapped_column(enum_column(NotificationType), nullable=False)
     # Titel des Mediums bzw. Betreff des Tickets - fuer den Fall, dass der
     # Bezug zwischenzeitlich geloescht wurde.
+    #
+    # An ein Geraet der eigenen App steht davor, um welchen Titel es geht:
+    # ``movie:438631|Dune``, ohne Bezug ``|Dune`` (``app_push.einpacken``). Die App
+    # oeffnet ihn beim Tippen, und an einer Vormerkung haengt keine Anfrage.
     title: Mapped[str | None] = mapped_column(String(300))
     request_id: Mapped[int | None] = mapped_column(
         ForeignKey("media_requests.id", ondelete="CASCADE")
@@ -3795,3 +3817,20 @@ def _fassung_pflicht(_mapper, _verbindung, ziel: MediaRequest | StorageEntry) ->
 
 event.listen(MediaRequest, "before_insert", _fassung_pflicht)
 event.listen(StorageEntry, "before_insert", _fassung_pflicht)
+
+
+def _ziele_mitnehmen(_mapper, verbindung, weg: ApiKey | User) -> None:
+    """Mit einem Schluessel oder Konto gehen auch seine persoenlichen Ziele.
+
+    ⚠️ **Das ``ON DELETE CASCADE`` an der Spalte reicht nicht.** ``user_id`` und
+    ``api_key_id`` sind juenger als ``channel_targets``. Wer damals schon
+    installiert hatte, bekam sie per ``ALTER TABLE``, und SQLite kann dabei
+    keinen Fremdschluessel mitgeben. Dort bliebe das Ziel stehen, und Nexview
+    schickte weiter an ein Geraet, dessen Schluessel gerade widerrufen wurde.
+    """
+    spalte = ChannelTarget.user_id if isinstance(weg, User) else ChannelTarget.api_key_id
+    verbindung.execute(delete(ChannelTarget).where(spalte == weg.id))
+
+
+event.listen(ApiKey, "after_delete", _ziele_mitnehmen)
+event.listen(User, "after_delete", _ziele_mitnehmen)

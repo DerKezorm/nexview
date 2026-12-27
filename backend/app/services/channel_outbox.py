@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
@@ -25,6 +25,7 @@ from ..models import (
     ChannelMessage,
     ChannelTarget,
     MediaRequest,
+    MediaType,
     NotificationType,
     Ticket,
     User,
@@ -407,11 +408,9 @@ def ziele_von(db: Session, user_id: int) -> list[ChannelTarget]:
 
 
 def ziel_von(db: Session, user_id: int) -> ChannelTarget | None:
-    """Der Rueckkanal dieses Menschen - oder ``None``. Ohne seine Browser."""
-    return next(
-        (ziel for ziel in ziele_von(db, user_id) if ziel.channel is not ChannelKind.webpush),
-        None,
-    )
+    """Der Rueckkanal dieses Menschen - oder ``None``. Ohne Browser und Apps."""
+    geraete = (ChannelKind.webpush, ChannelKind.app)
+    return next((ziel for ziel in ziele_von(db, user_id) if ziel.channel not in geraete), None)
 
 
 def enqueue_persoenlich(
@@ -423,6 +422,7 @@ def enqueue_persoenlich(
     ticket: Ticket | None = None,
     title: str | None = None,
     web_push: bool = True,
+    bezug: tuple[MediaType, int] | None = None,
 ) -> list[ChannelMessage]:
     """Eine Meldung an die persoenlichen Ziele **dieses** Menschen. Kein ``commit``.
 
@@ -436,26 +436,36 @@ def enqueue_persoenlich(
     nicht wie eine Automation filtern; dort entscheiden die ``push_*``-Haken
     am Konto, und ob der passende gesetzt ist, sagt der Aufrufer
     (``notify.wants_push``). Hier steht nur die Konsequenz.
+
+    ⚠️ **Die eigene App waehlt je Geraet** (``app_push.bekommt``), unabhaengig von
+    diesen Haken. ``bezug`` ist allein fuer sie: der Titel, den ein Tippen
+    oeffnet, wo keine Anfrage dahintersteht.
     """
+    from . import app_push
+
+    betreff = (
+        title
+        if title is not None
+        else (
+            request.title
+            if request is not None
+            else (ticket.subject if ticket is not None else None)
+        )
+    )
     eintraege: list[ChannelMessage] = []
     for target in ziele_von(db, user_id):
         if not aktiv(target):
             continue
         if target.channel is ChannelKind.webpush and not web_push:
             continue
+        an_app = target.channel is ChannelKind.app
+        if an_app and app_push.bekommt(db, target, kind, ticket) is None:
+            continue
         eintrag = ChannelMessage(
             channel=target.channel,
             target_id=target.id,
             type=kind,
-            title=(
-                title
-                if title is not None
-                else (
-                    request.title
-                    if request is not None
-                    else (ticket.subject if ticket is not None else None)
-                )
-            ),
+            title=app_push.einpacken(betreff, bezug) if an_app else betreff,
             request_id=request.id if request is not None else None,
             ticket_id=ticket.id if ticket is not None else None,
         )
@@ -471,6 +481,11 @@ def _notice(
     settings: AppSettings,
 ) -> channels.Notice | None:
     """Aus dem Auftrag die fertige Nachricht bauen."""
+    if target.channel is ChannelKind.app:
+        from . import app_push
+
+        return app_push.nachricht(db, eintrag, target)
+
     sprache = target.language if target.language in TEXTS else "de"
     # Ein Ziel mit Besitzer bekommt die persoenliche Fassung: "Dein Titel wurde
     # geloescht" statt "Ein Titel wurde geloescht".
@@ -550,9 +565,55 @@ def _aufgeben(eintrag: ChannelMessage, grund: str) -> None:
     eintrag.last_error = grund
 
 
+def _frisch(db: Session, eintrag: ChannelMessage) -> ChannelTarget | None:
+    """Das Geraet zu diesem Auftrag und sein Konto, wie sie **jetzt** dastehen.
+
+    ⚠️ Ein Durchgang kann dauern: Antwortet das Relay nicht, sind es fuenf
+    Sekunden je Mitteilung. Schaltet in der Zeit jemand die Mitteilungen in der
+    App aus oder wird sein Konto gesperrt, soll nicht noch der Rest des Stapels
+    bei ihm klingeln. ``None`` heisst: Der Auftrag ist hinfaellig.
+    """
+    versuche = db.scalar(select(ChannelMessage.attempts).where(ChannelMessage.id == eintrag.id))
+    if versuche is None or versuche >= MAX_ATTEMPTS:
+        return None
+    target = db.get(ChannelTarget, eintrag.target_id, populate_existing=True)
+    if target is not None and target.user_id is not None:
+        db.get(User, target.user_id, populate_existing=True)
+    return target
+
+
+def _festhalten(db: Session, eintrag: ChannelMessage) -> None:
+    """Was aus einer Mitteilung an die App wurde, sofort in die Datenbank.
+
+    Bei den anderen Kanaelen geschieht nichts; ihr Ergebnis steht am Ende des
+    Durchgangs gemeinsam fest.
+
+    ⚠️ **Nur, wo der Auftrag noch gilt.** Waehrend des Versands kann sich das
+    Geraet abgemeldet haben, dann ist sein Wartendes verworfen, und ein
+    Zaehlerstand von vorher machte es wieder offen. Oder der Schluessel wurde
+    widerrufen, dann gibt es die Zeile nicht mehr, und der gemeinsame Abschluss
+    scheiterte daran - alles schon Zugestellte kaeme noch einmal.
+    """
+    if eintrag.channel is not ChannelKind.app:
+        return
+    ergebnis = {
+        "attempts": eintrag.attempts,
+        "sent_at": eintrag.sent_at,
+        "last_error": eintrag.last_error,
+    }
+    nummer = eintrag.id
+    db.expunge(eintrag)
+    db.execute(
+        update(ChannelMessage)
+        .where(ChannelMessage.id == nummer, ChannelMessage.attempts < MAX_ATTEMPTS)
+        .values(**ergebnis)
+    )
+    db.commit()
+
+
 async def process(db: Session, settings: AppSettings) -> int:
     """Offene Nachrichten verschicken. Liefert die Anzahl der zugestellten."""
-    from . import channel_targets
+    from . import app_push, channel_targets
 
     offen = _offen(db)
     if not offen:
@@ -565,16 +626,25 @@ async def process(db: Session, settings: AppSettings) -> int:
     for eintrag in offen:
         if eintrag.target_id in erloschen:
             continue
-        target = db.get(ChannelTarget, eintrag.target_id)
+        if eintrag.channel is ChannelKind.app:
+            target = _frisch(db, eintrag)
+            if target is None:
+                # Schon abgehakt oder ganz weg - hier nichts mehr hineinschreiben.
+                db.expunge(eintrag)
+                continue
+        else:
+            target = db.get(ChannelTarget, eintrag.target_id)
         config = channel_targets.config(target, settings) if target is not None else None
         if target is None or config is None:
             # Zwischenzeitlich abgeraeumt - der Auftrag ist hinfaellig.
             _aufgeben(eintrag, "Das Ziel ist nicht mehr eingerichtet.")
+            _festhalten(db, eintrag)
             continue
 
         nachricht = _notice(db, eintrag, target, settings)
         if nachricht is None:
             _aufgeben(eintrag, "Dieses Ziel meldet diesen Vorgang nicht mehr.")
+            _festhalten(db, eintrag)
             continue
 
         eintrag.attempts += 1
@@ -590,12 +660,20 @@ async def process(db: Session, settings: AppSettings) -> int:
             # Sitzung wuesste nichts davon und schriebe beim Abschluss den
             # Versuch in eine Zeile, die es nicht mehr gibt.
             logger.info(
-                "%s/%s: target is gone (%s); removing it",
+                "%s/%s: target is gone (%s); %s",
                 channels.label(target.channel),
                 target.name,
                 fehler.message,
+                "signing it off" if target.channel is ChannelKind.app else "removing it",
             )
             erloschen.add(target.id)
+            if target.channel is ChannelKind.app:
+                # Hier bleibt die Zeile, denn an ihr haengt die Auswahl; es
+                # gehen nur Ticket und Schluessel. Gleich abgeschlossen: Die
+                # Schreibsperre laege sonst ueber jedem weiteren Versand.
+                _festhalten(db, eintrag)
+                app_push.erloschen(db, target.id, config.password)
+                continue
             for auftrag in offen:
                 if auftrag.target_id == target.id:
                     db.delete(auftrag)
@@ -622,11 +700,13 @@ async def process(db: Session, settings: AppSettings) -> int:
                     MAX_ATTEMPTS,
                     fehler.message,
                 )
+            _festhalten(db, eintrag)
             continue
 
         eintrag.sent_at = utcnow()
         eintrag.last_error = None
         zugestellt += 1
+        _festhalten(db, eintrag)
 
     db.commit()
     if zugestellt:

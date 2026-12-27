@@ -55,6 +55,9 @@ def test_jede_zugesagte_adresse_hat_eine_antwortform() -> None:
         "POST /api/app/1/admin/releases/{posten_id}/delete",
         "POST /api/app/1/notifications/read-all",
         "POST /api/app/1/notifications/{notification_id}/read",
+        # Mitteilungen: abmelden und Probe (204)
+        "DELETE /api/app/1/push/{device}",
+        "POST /api/app/1/push/{device}/test",
     }
     assert set(ohne) <= erlaubt_leer, f"Ohne festgehaltene Felder: {sorted(set(ohne) - erlaubt_leer)}"
 

@@ -32,6 +32,10 @@ os.environ["NEXVIEW_DISABLE_POLLER"] = "true"
 # leert den Puffer mitten im Lauf, und die Zahl fiele dort still auf 12
 # zurueck. tests/test_bcrypt_runden.py bewacht genau das.
 os.environ["NEXVIEW_BCRYPT_ROUNDS"] = "4"
+# ⚠️ Nie das echte Relay: Vorgabe ist eine Adresse im Internet, und ein Test, der
+# den Versand nicht ersetzt, schickte seine Mitteilungen dorthin. Port 9 nimmt
+# auf diesem Rechner niemand an.
+os.environ["NEXVIEW_PUSH_RELAY"] = "http://127.0.0.1:9"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import delete, select  # noqa: E402

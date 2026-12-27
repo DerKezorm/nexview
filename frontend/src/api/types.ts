@@ -3033,12 +3033,12 @@ export type HausordnungUebersichtZeile = {
 export type Rueckkanal = {
   id: number
   person: string
-  /** `webhook` für eine Anbindung, `webpush` für einen Browser. */
-  kanal: 'webhook' | 'webpush'
+  /** `webhook` für eine Anbindung, `webpush` für einen Browser, `app` für die iPhone-App. */
+  kanal: 'webhook' | 'webpush' | 'app'
   /** Der Name des Ziels – bei einem Browser "Chrome, Windows". */
   name: string
   schluessel: string | null
-  /** Bei einem Browser nur der Push-Dienst, nie die ganze Adresse. */
+  /** Bei einem Browser nur der Push-Dienst, nie die ganze Adresse; bei der App das Relay. */
   url: string
   language: ChannelLanguage
   bestaetigt: boolean

@@ -665,9 +665,16 @@ def _push_pruefe_adresse(url: str) -> None:
 
 
 def _push_ziel(db: Session, schluessel: ApiKey) -> ChannelTarget | None:
-    """Das Ziel dieses Schluessels - nicht das eines anderen desselben Kontos."""
+    """Das Ziel dieses Schluessels - nicht das eines anderen desselben Kontos.
+
+    Nur der Rueckkanal: An einem Schluessel haengen auch die Geraete der eigenen
+    App (``services/app_push.py``), und die sind keiner.
+    """
     return db.scalars(
-        select(ChannelTarget).where(ChannelTarget.api_key_id == schluessel.id)
+        select(ChannelTarget).where(
+            ChannelTarget.api_key_id == schluessel.id,
+            ChannelTarget.channel == ChannelKind.webhook,
+        )
     ).first()
 
 

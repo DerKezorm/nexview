@@ -158,6 +158,16 @@ class Settings(BaseSettings):
     # Beispiel: NEXVIEW_IMG_SOURCES=https://bilder.example.org
     img_sources: str = ""
 
+    # Ueber welches Relay Mitteilungen an die eigene iPhone-App gehen.
+    #
+    # Apple nimmt Push nur vom Entwickler der App an, deshalb geht es nicht ohne.
+    # Das Relay sieht nur ein versiegeltes Ticket und Inhalt, den allein das
+    # Geraet oeffnen kann (``channels/app.py``). Solange kein Geraet angemeldet
+    # ist, gibt es keine Verbindung dorthin.
+    #
+    # Leer schaltet diese Mitteilungen ab; die App bietet sie dann nicht an.
+    push_relay: str = "https://push.nexapps.dev"
+
     # Notausgang fuer die Protokoll-Stufe: Ist ``NEXVIEW_LOG_LEVEL`` gesetzt,
     # gilt sie und die in der Oberflaeche gewaehlte Stufe wird ignoriert.
     # Gebraucht, wenn die Anwendung gar nicht erst startet - dann kommt man an
@@ -171,6 +181,27 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [item.strip() for item in value.split(",") if item.strip()]
         return value
+
+    @field_validator("push_relay", mode="after")
+    @classmethod
+    def _normalize_push_relay(cls, value: str) -> str:
+        wert = value.strip().rstrip("/")
+        if not wert:
+            return ""
+        try:
+            teile = urlsplit(wert)
+            brauchbar = teile.scheme in ("http", "https") and bool(teile.hostname)
+        except ValueError:
+            brauchbar = False
+        if not brauchbar:
+            # Lieber hoerbar aus als bei jeder Mitteilung ein Fehlschlag.
+            logger.warning(
+                "NEXVIEW_PUSH_RELAY %r is not an http(s) address. Notifications "
+                "to the iPhone app are switched off.",
+                wert,
+            )
+            return ""
+        return wert
 
     @field_validator("url_base", mode="before")
     @classmethod

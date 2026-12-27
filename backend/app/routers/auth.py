@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from .. import meldungen
 from ..deps import AdultUser, CurrentUser, DbSession
-from ..models import ChannelTarget, User, utcnow
+from ..models import ChannelKind, ChannelTarget, User, utcnow
 from ..schemas import (
     LoginRequest,
     PasswordChange,
@@ -486,7 +486,10 @@ def schluessel_liste(user: AdultUser, db: DbSession) -> list[SchluesselPublic]:
         z.api_key_id: z
         for z in db.scalars(
             select(ChannelTarget).where(
-                ChannelTarget.api_key_id.in_([e.id for e in eintraege] or [0])
+                ChannelTarget.api_key_id.in_([e.id for e in eintraege] or [0]),
+                # Die Geraete der eigenen App haengen auch am Schluessel, sind
+                # aber kein Rueckkanal.
+                ChannelTarget.channel == ChannelKind.webhook,
             )
         )
     }
@@ -511,6 +514,7 @@ def rueckkanal_trennen(schluessel_id: int, user: AdultUser, db: DbSession) -> No
             # ⚠️ Nicht nur nach der Kennung: Sonst raeumte eine geratene Zahl
             # den Rueckkanal eines Fremden ab.
             ChannelTarget.user_id == user.id,
+            ChannelTarget.channel == ChannelKind.webhook,
         )
     ).first()
     if ziel is not None:

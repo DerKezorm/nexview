@@ -22,12 +22,13 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from .. import meldungen
+from ..config import get_settings
 from ..deps import AdminUser, DbSession
 from ..models import ApiKey, ChannelKind, ChannelTarget, User
-from ..services import channel_outbox, channel_targets, channel_verify, channels
+from ..services import app_push, channel_outbox, channel_targets, channel_verify, channels
 from ..services.settings_service import load_settings
 
 router = APIRouter(prefix="/api/settings/channels", tags=["channels"])
@@ -208,7 +209,8 @@ class Rueckkanal(BaseModel):
     id: int
     #: Wem er gehoert - Anzeigename, sonst Benutzername.
     person: str
-    #: ``webhook`` fuer eine Anbindung, ``webpush`` fuer einen Browser.
+    #: ``webhook`` fuer eine Anbindung, ``webpush`` fuer einen Browser, ``app``
+    #: fuer ein iPhone oder iPad mit der eigenen App.
     kanal: str
     #: Der Name des Ziels - bei einem Browser "Chrome, Windows".
     name: str
@@ -217,7 +219,8 @@ class Rueckkanal(BaseModel):
     schluessel: str | None
     #: Bei einem Browser nur der Push-Dienst (``fcm.googleapis.com``), nicht
     #: die ganze Adresse: Die ist ein Schluessel, mit dem man dem Geraet
-    #: Meldungen unterschieben koennte, und sie gehoert dem Besitzer.
+    #: Meldungen unterschieben koennte, und sie gehoert dem Besitzer. Bei der
+    #: App das Relay.
     url: str
     language: str
     bestaetigt: bool
@@ -240,15 +243,21 @@ def rueckkanaele(admin: AdminUser, db: DbSession) -> list[Rueckkanal]:
     """
     ziele = db.scalars(
         select(ChannelTarget)
-        .where(ChannelTarget.user_id.isnot(None))
+        .where(
+            ChannelTarget.user_id.isnot(None),
+            # Ein abgemeldetes Geraet der App bleibt nur wegen seiner Auswahl
+            # stehen. Dorthin geht nichts mehr, also gehoert es nicht hierher.
+            or_(ChannelTarget.channel != ChannelKind.app, ChannelTarget.verified.is_(True)),
+        )
         .order_by(ChannelTarget.created_at)
     )
+    relay = get_settings().push_relay
     ergebnis = []
     for ziel in ziele:
         besitzer = db.get(User, ziel.user_id) if ziel.user_id else None
         schluessel = db.get(ApiKey, ziel.api_key_id) if ziel.api_key_id else None
         gescheitert = channel_outbox.last_failure(db, ziel)
-        browser = ziel.channel is ChannelKind.webpush
+        adresse = relay if ziel.channel is ChannelKind.app else ziel.url
         ergebnis.append(
             Rueckkanal(
                 id=ziel.id,
@@ -260,7 +269,11 @@ def rueckkanaele(admin: AdminUser, db: DbSession) -> list[Rueckkanal]:
                 kanal=ziel.channel.value,
                 name=ziel.name,
                 schluessel=schluessel.name if schluessel is not None else None,
-                url=(ziel.url.split("//", 1)[-1].split("/", 1)[0] if browser else ziel.url),
+                url=(
+                    adresse
+                    if ziel.channel is ChannelKind.webhook
+                    else adresse.split("//", 1)[-1].split("/", 1)[0]
+                ),
                 language=ziel.language,
                 bestaetigt=ziel.verified,
                 angelegt=ziel.created_at,
@@ -285,7 +298,11 @@ def rueckkanal_abschalten(ziel_id: int, admin: AdminUser, db: DbSession) -> None
             status_code=status.HTTP_404_NOT_FOUND,
             detail=meldungen.meldung("channel_target_unknown", "Dieses Ziel gibt es nicht."),
         )
-    db.delete(ziel)
+    if ziel.channel is ChannelKind.app:
+        # Die Auswahl gehoert dem Besitzer und bleibt ihm.
+        app_push.abklemmen(db, ziel)
+    else:
+        db.delete(ziel)
     db.commit()
 
 

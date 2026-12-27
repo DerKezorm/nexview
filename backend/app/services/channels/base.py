@@ -31,9 +31,11 @@ DEFAULT_LEVEL = "normal"
 class ChannelError(Exception):
     """Der Versand hat nicht geklappt - mit einem Text, den man lesen kann."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, status_code: int | None = None) -> None:
         super().__init__(message)
         self.message = message
+        #: Womit die Gegenstelle antwortete - fuers Protokoll (``logs.kennung``).
+        self.status_code = status_code
 
 
 class ChannelGone(ChannelError):
@@ -70,6 +72,10 @@ class Notice:
     #: damit ein Kanal, an dem eine Maschine haengt, ihn nicht aus einem Satz
     #: klauben muss - der ist uebersetzt und laesst sich umformulieren.
     code: str | None = None
+    #: Nur fuer die eigene App: die zweite Zeile der Mitteilung ...
+    subtitle: str = ""
+    #: ... und wohin ein Tippen fuehrt, ``{"place": "ticket", "ticket_id": 7}``.
+    ort: dict[str, str | int] | None = None
 
 
 def lesbar(fehler: Exception, ziel: str) -> str:

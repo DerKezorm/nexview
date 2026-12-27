@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...models import ChannelKind
-from . import apprise, discord, email, gotify, ntfy, telegram, webhook, webpush
+from . import app, apprise, discord, email, gotify, ntfy, telegram, webhook, webpush
 from .base import DEFAULT_LEVEL, LEVELS, ChannelError, ChannelGone, Notice
 
 __all__ = [
@@ -47,6 +47,7 @@ _MODULES = {
     ChannelKind.webhook: webhook,
     ChannelKind.apprise: apprise,
     ChannelKind.webpush: webpush,
+    ChannelKind.app: app,
 }
 
 

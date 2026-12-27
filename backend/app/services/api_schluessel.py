@@ -182,6 +182,18 @@ def sieht_aus_wie_schluessel(wert: str) -> bool:
     return wert.startswith(PRAEFIX)
 
 
+def abgelaufen(eintrag: ApiKey) -> bool:
+    """Ist die Frist dieses Schluessels vorbei? Ohne Frist nie."""
+    faellig = eintrag.expires_at
+    if faellig is None:
+        return False
+    # SQLite gibt Zeitpunkte ohne Zeitzone zurueck - der Vergleich mit
+    # einem zeitzonenbehafteten Wert wuerde sonst ``TypeError`` werfen.
+    if faellig.tzinfo is None:
+        faellig = faellig.replace(tzinfo=UTC)
+    return faellig <= datetime.now(UTC)
+
+
 def einloesen(db: Session, klartext: str) -> ApiKey | None:
     """Den Schluessel nachschlagen und seine Nutzung vermerken.
 
@@ -192,14 +204,8 @@ def einloesen(db: Session, klartext: str) -> ApiKey | None:
     if eintrag is None:
         return None
 
-    if eintrag.expires_at is not None:
-        faellig = eintrag.expires_at
-        # SQLite gibt Zeitpunkte ohne Zeitzone zurueck - der Vergleich mit
-        # einem zeitzonenbehafteten Wert wuerde sonst ``TypeError`` werfen.
-        if faellig.tzinfo is None:
-            faellig = faellig.replace(tzinfo=UTC)
-        if faellig <= datetime.now(UTC):
-            return None
+    if abgelaufen(eintrag):
+        return None
 
     if eintrag.user is None or not eintrag.user.is_active:
         return None

@@ -312,6 +312,11 @@ function Rueckkanaele() {
                     {eintrag.name} · {t('channels.callbackWebPush')}
                   </span>
                 )}
+                {/* Bei der App teilen sich iPhone und iPad einen Schlüssel;
+                    auseinander hält sie nur der Name des Geräts. */}
+                {eintrag.kanal === 'app' && (
+                  <span className="ml-2 text-xs text-mist-600">{eintrag.name}</span>
+                )}
                 {!eintrag.bestaetigt && (
                   <span className="ml-2 rounded-full bg-ink-800 px-2 py-0.5 text-xs text-mist-500">
                     {t('channels.callbackPending')}

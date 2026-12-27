@@ -59,6 +59,9 @@ from .routers import (
     app_kopplung as app_kopplung_router,
 )
 from .routers import (
+    app_push as app_push_router,
+)
+from .routers import (
     beschaffung as beschaffung_router,
 )
 from .routers import (
@@ -373,6 +376,8 @@ app.include_router(v1_router.public_router)
 # Adresse ohne Anmeldung: Wer noch keinen Schluessel hat, kann sich nicht
 # anmelden.
 app.include_router(app1_router.router, dependencies=NUR_ERWACHSENE)
+# Mitteilungen an die App. Wie bei Web Push nichts fuer Kinderkonten.
+app.include_router(app_push_router.router, dependencies=NUR_ERWACHSENE)
 app.include_router(app1_router.kids_router)
 app.include_router(app_kopplung_router.public_router)
 # Fernseher koppeln: Code holen und nachfragen, ebenfalls ohne Schluessel.

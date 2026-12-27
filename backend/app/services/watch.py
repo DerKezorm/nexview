@@ -246,6 +246,7 @@ async def _filme_pruefen(
                 kind=NotificationType.watch_ready,
                 message_key="notifications.watchReady",
                 title=vormerkung.title or getattr(eintrag, "title", ""),
+                bezug=(vormerkung.media_type, vormerkung.tmdb_id),
                 # Die Kanaele melden das **Ereignis**, nicht den Empfaenger:
                 # Warten drei Leute auf denselben Film, soll im Topic einmal
                 # stehen "der Film ist da" und nicht dreimal.
@@ -340,6 +341,7 @@ async def _serie_pruefen(
             # stehen die Folgen im Titel: "Andor - S2: 1-8". Nur so sieht man
             # in der Glocke, worum es geht, ohne die Meldung zu oeffnen.
             title=f"{vormerkung.title or detail.title} - {text}",
+            bezug=(vormerkung.media_type, vormerkung.tmdb_id),
             broadcast=nummer == 0,
         )
         gemeldet += 1

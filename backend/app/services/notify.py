@@ -16,7 +16,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import MediaRequest, Notification, NotificationType, Role, Ticket, User
+from ..models import MediaRequest, MediaType, Notification, NotificationType, Role, Ticket, User
 from . import channel_outbox
 
 logger = logging.getLogger("nexview.notify")
@@ -109,6 +109,7 @@ def create(
     title: str | None = None,
     channel_title: str | None = None,
     broadcast: bool = True,
+    bezug: tuple[MediaType, int] | None = None,
 ) -> Notification:
     """Eine Benachrichtigung anlegen. Kein ``commit`` - das macht der Aufrufer.
 
@@ -126,6 +127,10 @@ def create(
     ``message_key`` im Browser; ein Kanal hat kein i18next dafuer und braucht
     stattdessen einen fertigen Text je Sprache des Ziels - siehe
     ``channel_outbox._notice`` fuer den Fall der nexcrate-Gesundheit.
+
+    ``bezug`` nennt den Titel (Medienart und TMDB-Nummer), wo keine Anfrage
+    dahintersteht - bei einer Vormerkung etwa. Nur die eigene App braucht ihn:
+    Sie oeffnet beim Tippen auf die Mitteilung genau diesen Titel.
 
     ``broadcast`` steuert die serverseitigen Kanaele. Die haengen an einem
     *Ereignis*, nicht an einem Empfaenger - deshalb schalten die Sammelrufe
@@ -173,6 +178,7 @@ def create(
         ticket=ticket,
         title=kanal_titel,
         web_push=wants_push(user, kind),
+        bezug=bezug,
     )
     return eintrag
 

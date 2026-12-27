@@ -12,6 +12,27 @@ tag exists for it.
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Notifications on the iPhone and iPad app.** The app can sign a device on, and each
+  device chooses for itself what it gets: a finished title, a decision on a request, a
+  reply to a ticket and so on, and for approvers and administrators what waits for them.
+  Tapping one opens the title, the ticket or the list it is about. The first time, the
+  choice follows the web push switches in the profile; after that the two are separate.
+  Apple only takes such notifications from the maker of the app, so they pass through a
+  relay (`https://push.nexapps.dev`). They are sealed for the device before they leave
+  Nexview, and neither the relay nor Apple can read them. Nothing contacts the relay until
+  a device has turned notifications on. `NEXVIEW_PUSH_RELAY=` (empty) switches them off. Needs
+  a version of the app that knows them. For app developers: `docs/app-notifications.md`.
+
+### Fixed
+
+- **Revoking an API key also stops its callback on older installations.** Databases set up
+  before 0.30 kept a Home Assistant callback after its key was revoked, or its account
+  deleted, and Nexview went on calling it.
+
 ## 1.11.5 – 25.12.2026
 
 ### Fixed

@@ -2,6 +2,7 @@
   "DELETE /api/app/1/admin/blocklist/{media_type}/{tmdb_id}": [],
   "DELETE /api/app/1/admin/invitations/{invitation_id}": [],
   "DELETE /api/app/1/favorites/{media_type}/{tmdb_id}": [],
+  "DELETE /api/app/1/push/{device}": [],
   "GET /api/app/1/admin/blocklist": [
     "[].created_at",
     "[].media_type",
@@ -1156,6 +1157,7 @@
     "konto.id",
     "konto.name",
     "konto.role",
+    "push",
     "version"
   ],
   "GET /api/app/1/media/{media_type}/{tmdb_id}": [
@@ -1265,6 +1267,15 @@
     "person_id",
     "photo_url",
     "place_of_birth"
+  ],
+  "GET /api/app/1/push/{device}": [
+    "groups[].id",
+    "groups[].kinds[].hint",
+    "groups[].kinds[].id",
+    "groups[].kinds[].on",
+    "groups[].kinds[].title",
+    "groups[].title",
+    "on"
   ],
   "GET /api/app/1/ratings/mine": [
     "[].comment",
@@ -2171,6 +2182,7 @@
     "account.role",
     "key"
   ],
+  "POST /api/app/1/push/{device}/test": [],
   "POST /api/app/1/requests": [
     "approved_at",
     "approved_by_name",
@@ -2378,6 +2390,24 @@
     "title",
     "tmdb_id",
     "trotzdem_gefragt"
+  ],
+  "PUT /api/app/1/push/{device}": [
+    "groups[].id",
+    "groups[].kinds[].hint",
+    "groups[].kinds[].id",
+    "groups[].kinds[].on",
+    "groups[].kinds[].title",
+    "groups[].title",
+    "on"
+  ],
+  "PUT /api/app/1/push/{device}/kinds": [
+    "groups[].id",
+    "groups[].kinds[].hint",
+    "groups[].kinds[].id",
+    "groups[].kinds[].on",
+    "groups[].kinds[].title",
+    "groups[].title",
+    "on"
   ],
   "PUT /api/app/1/ratings/{media_type}/{tmdb_id}": [
     "comment",

@@ -165,6 +165,7 @@ def antworten(
             kind=NotificationType.feedback_reply,
             message_key="notifications.feedbackReply",
             title=eintrag.title,
+            bezug=(eintrag.media_type, eintrag.tmdb_id),
         )
     db.commit()
     db.refresh(eintrag)

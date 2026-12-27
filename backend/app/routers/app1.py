@@ -40,7 +40,7 @@ from .. import __version__
 from ..deps import CurrentUser, DbSession
 from ..models import User
 from ..schemas_media import MediaPage, PersonDetail
-from ..services import media
+from ..services import app_push, media
 from ..services.settings_service import for_user, load_settings
 from ..services.tmdb import TmdbError
 from . import (
@@ -137,6 +137,9 @@ class AppSelbstauskunft(BaseModel):
     kontingent_zeitraum: str
     #: ``arr`` oder ``nex``.
     beschaffung: str
+    #: Kann dieser Server Mitteilungen an die App schicken (``app_push.py``)?
+    #: Fehlt das Feld, ist er zu alt dafuer.
+    push: bool
 
 
 @router.get(
@@ -172,6 +175,7 @@ def selbstauskunft(user: CurrentUser, db: DbSession) -> AppSelbstauskunft:
         ),
         kontingent_zeitraum=settings.quota_period.value,
         beschaffung=settings.beschaffung,
+        push=app_push.eingeschaltet(),
     )
 
 
@@ -504,6 +508,10 @@ ZUGESAGT = (
     "/api/app/1/device/token",
     "/api/app/1/hello",
     "/api/app/1/me",
+    # Mitteilungen an das Geraet (docs/app-notifications.md)
+    "/api/app/1/push/{device}",
+    "/api/app/1/push/{device}/kinds",
+    "/api/app/1/push/{device}/test",
     "/api/app/1/requests/quota",
     "/api/app/1/storage/me",
     "/api/app/1/search/{media_type}",

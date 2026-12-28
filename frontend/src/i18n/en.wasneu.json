@@ -1056,6 +1056,26 @@
           "Revoking an access key now ends the callback to Home Assistant on older installations as well.",
           "The layout of the database does not change."
         ]
+      },
+      "1.12.1": {
+        "lead": "An important security fix: files on the server could be read without signing in.",
+        "sections": [
+          {
+            "title": "Only the interface is handed out",
+            "where": "Everywhere",
+            "body": "Up to 1.12.0, anyone who could reach Nexview could read files outside the web interface with a crafted address, without an account. That included the database and the key that protects the stored credentials. Nexview now hands out only files that belong to the interface."
+          },
+          {
+            "title": "Was your Nexview reachable from the internet?",
+            "where": "File secret.key in the data directory, then Settings",
+            "body": "Then renew what may have been read. Make sure you can sign in with a password. Stop Nexview, move secret.key out of the data directory (or change NEXVIEW_SECRET_KEY, if you set it) and start again. Everyone has to sign in again, and the stored credentials have to be entered again: create new keys in Radarr, Sonarr and the other services for that, and change the passwords of the accounts."
+          }
+        ],
+        "smallTitle": "Also",
+        "small": [
+          "If Nexview can only be reached in your home network, updating is enough as long as you trust everyone in it.",
+          "The layout of the database does not change."
+        ]
       }
     }
   }

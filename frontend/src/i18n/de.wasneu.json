@@ -1056,6 +1056,26 @@
           "Wer einen Zugriffs-Schlüssel widerruft, beendet damit auch auf älteren Installationen die Rückmeldungen an Home Assistant.",
           "Am Aufbau der Datenbank ändert sich nichts."
         ]
+      },
+      "1.12.1": {
+        "lead": "Eine wichtige Sicherheitskorrektur: Dateien auf dem Server ließen sich ohne Anmeldung lesen.",
+        "sections": [
+          {
+            "title": "Heraus geht nur noch die Oberfläche",
+            "where": "Überall",
+            "body": "Bis 1.12.0 konnte jeder, der Nexview erreicht, mit einer gebastelten Adresse Dateien außerhalb der Oberfläche lesen, ganz ohne Konto. Dazu gehörten die Datenbank und der Schlüssel, der die gespeicherten Zugangsdaten schützt. Nexview gibt jetzt nur noch Dateien heraus, die zur Oberfläche gehören."
+          },
+          {
+            "title": "War dein Nexview aus dem Internet erreichbar?",
+            "where": "Datei secret.key im Datenverzeichnis, danach Einstellungen",
+            "body": "Dann erneuere, was gelesen worden sein kann. Stelle sicher, dass du dich mit einem Passwort anmelden kannst. Halte Nexview an, nimm secret.key aus dem Datenverzeichnis (oder ändere NEXVIEW_SECRET_KEY, falls du es gesetzt hast) und starte neu. Alle müssen sich neu anmelden, und die gespeicherten Zugangsdaten müssen neu eingetragen werden: Lege dafür in Radarr, Sonarr und den anderen Diensten neue Schlüssel an, und ändere die Passwörter der Konten."
+          }
+        ],
+        "smallTitle": "Außerdem",
+        "small": [
+          "Ist Nexview nur im Heimnetz erreichbar, genügt das Update, solange du allen darin vertraust.",
+          "Am Aufbau der Datenbank ändert sich nichts."
+        ]
       }
     }
   }

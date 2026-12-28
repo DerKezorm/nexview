@@ -12,6 +12,18 @@ tag exists for it.
 
 ---
 
+## 1.12.1 – 28.12.2026
+
+### Security
+
+- **Files outside the web interface could be read without signing in.** The route that
+  serves the interface did not check that a requested path stayed inside its folder. Anyone
+  who could reach Nexview could read every file the Nexview process can read, including the
+  database and `secret.key`. This affects every version up to 1.12.0. The path is now
+  resolved first and has to lie inside the folder of the interface. Please update. If your
+  Nexview can be reached from the internet, also renew what may have been read; the release
+  notes say how. Reported by @Srivibhu. (#20)
+
 ## 1.12.0 – 27.12.2026
 
 ### Added

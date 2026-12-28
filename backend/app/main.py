@@ -576,6 +576,30 @@ _NACHFRAGE_KOPF = {"Cache-Control": "no-cache"}
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
+def _datei_im_frontend(wurzel: Path, pfad: str) -> Path | None:
+    """Die Datei zu einer Adresse - oder ``None``, wenn sie nicht im Frontend liegt.
+
+    ⚠️ **Der einzige Riegel zwischen einer Adresse und der Platte**, und er
+    steht vor jeder Anmeldung. ``wurzel / pfad`` allein genuegt nicht:
+    ``..%2f..%2fdata%2fsecret.key`` steigt aus dem Ordner aus, und bei
+    ``%2fdata%2fsecret.key`` wirft ``Path`` die Wurzel ganz weg, weil der
+    zweite Teil absolut ist. Bis 1.12.0 kamen so Datenbank und Schluessel
+    heraus. Darum erst aufloesen (auch Verweise), dann vergleichen.
+
+    ``wurzel`` muss selbst schon aufgeloest sein.
+    """
+    if not pfad:
+        return None
+    try:
+        kandidat = (wurzel / pfad).resolve()
+        if kandidat.is_relative_to(wurzel) and kandidat.is_file():
+            return kandidat
+    except (OSError, ValueError):
+        # Ein Nullzeichen oder ein ueberlanger Name: keine Datei von uns.
+        pass
+    return None
+
+
 def _mount_frontend(directory: Path, index_inhalt: str | None) -> None:
     """Gebautes Frontend ausliefern.
 
@@ -590,6 +614,7 @@ def _mount_frontend(directory: Path, index_inhalt: str | None) -> None:
     """
     app.mount("/assets", StaticFiles(directory=directory / "assets"), name="assets")
     index_file = directory / "index.html"
+    wurzel = directory.resolve()
 
     def index_antwort():
         if index_inhalt is not None:
@@ -610,8 +635,8 @@ def _mount_frontend(directory: Path, index_inhalt: str | None) -> None:
         if full_path == "api" or full_path.startswith("api/"):
             raise StarletteHTTPException(status_code=404, detail="Not Found")
 
-        candidate = directory / full_path
-        if full_path and candidate.is_file():
+        candidate = _datei_im_frontend(wurzel, full_path)
+        if candidate is not None:
             # ⚠️ Der Service Worker und das Manifest tragen keinen Hash im
             # Namen und aendern sich mit jedem Update. Ein Browser, der sie
             # aus seinem Zwischenspeicher nimmt, liefe mit einem Worker von

@@ -12,6 +12,17 @@ tag exists for it.
 
 ---
 
+## 1.12.2 – 31.12.2026
+
+### Security
+
+- **Web push could be pointed at the own network.** Any account could register a push
+  address that leads to a service in the home network, have Nexview send it a request, and
+  read the status off the test message. Contents could not be read. Now the address has to
+  be `https` on the usual port, every address its name resolves to has to be public, and the
+  connection goes to exactly the address that was checked. Web push no longer goes through a
+  proxy set in the environment.
+
 ## 1.12.1 – 28.12.2026
 
 ### Security

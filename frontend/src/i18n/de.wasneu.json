@@ -1076,6 +1076,21 @@
           "Ist Nexview nur im Heimnetz erreichbar, genügt das Update, solange du allen darin vertraust.",
           "Am Aufbau der Datenbank ändert sich nichts."
         ]
+      },
+      "1.12.2": {
+        "lead": "Eine Sicherheitskorrektur: Push-Mitteilungen gehen nur noch an echte Push-Dienste.",
+        "sections": [
+          {
+            "title": "Kein Weg mehr ins eigene Netz",
+            "where": "Profil › Benachrichtigungen › Web Push",
+            "body": "Wer ein Konto hatte, konnte eine Push-Adresse hinterlegen, die auf einen Dienst im Heimnetz zeigt, und an der Testnachricht ablesen, ob dort etwas antwortet. Inhalte ließen sich so nicht lesen. Nexview schickt Push-Mitteilungen jetzt nur noch an öffentliche Adressen."
+          }
+        ],
+        "smallTitle": "Außerdem",
+        "small": [
+          "Push-Mitteilungen gehen nicht mehr über einen Proxy, der in der Umgebung gesetzt ist.",
+          "Am Aufbau der Datenbank ändert sich nichts."
+        ]
       }
     }
   }

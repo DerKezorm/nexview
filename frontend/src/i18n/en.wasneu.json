@@ -1076,6 +1076,21 @@
           "If Nexview can only be reached in your home network, updating is enough as long as you trust everyone in it.",
           "The layout of the database does not change."
         ]
+      },
+      "1.12.2": {
+        "lead": "A security fix: push notifications only go to real push services.",
+        "sections": [
+          {
+            "title": "No way into your own network",
+            "where": "Profile › Notifications › Web Push",
+            "body": "Anyone with an account could register a push address that points to a service in the home network, and read off the test message whether something answers there. Contents could not be read this way. Nexview now sends push notifications to public addresses only."
+          }
+        ],
+        "smallTitle": "Also",
+        "small": [
+          "Push notifications no longer go through a proxy set in the environment.",
+          "The layout of the database does not change."
+        ]
       }
     }
   }

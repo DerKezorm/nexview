@@ -109,10 +109,23 @@ class Postbote:
         return httpx.Response(self.status, request=httpx.Request("POST", url))
 
 
+def _namen(monkeypatch: pytest.MonkeyPatch, *adressen: str) -> list[str]:
+    """Ein Namensdienst, der auf alles dasselbe antwortet - und mitschreibt, wonach gefragt wurde."""
+    gefragt: list[str] = []
+
+    async def aufloesen(host: str) -> list[str]:
+        gefragt.append(host)
+        return list(adressen)
+
+    monkeypatch.setattr(kanal, "aufloesen", aufloesen)
+    return gefragt
+
+
 @pytest.fixture
 def postbote(monkeypatch: pytest.MonkeyPatch) -> Postbote:
     bote = Postbote()
     monkeypatch.setattr(kanal.httpx, "AsyncClient", bote)
+    _namen(monkeypatch, "9.9.9.9")
     return bote
 
 
@@ -255,8 +268,25 @@ def test_vorbelegt_wird_nur_ohne_haken(admin_client: TestClient) -> None:
     assert konto["push_download_complete"] is False
 
 
-def test_unbrauchbare_adresse_wird_abgewiesen(admin_client: TestClient) -> None:
-    browser = Browser(endpoint="ftp://push.example.com/abo/1")
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "ftp://push.example.com/abo/1",
+        "http://push.example.com/abo/1",
+        "https://push.example.com:8443/abo/1",
+        "https://wer:was@example.com/abo/1",
+        "https://10.0.0.5/abo/1",
+        "https://127.0.0.1/abo/1",
+        "https://169.254.169.254/abo/1",
+        "https://[::1]/abo/1",
+        "https://[::ffff:10.0.0.5]/abo/1",
+        "https://[64:ff9b::a00:5]/abo/1",
+        "https://[kaputt/abo/1",
+        "https:///abo/1",
+    ],
+)
+def test_unbrauchbare_adresse_wird_abgewiesen(admin_client: TestClient, endpoint: str) -> None:
+    browser = Browser(endpoint=endpoint)
     antwort = admin_client.post("/api/push/devices", json=browser.abonnement(), headers={"User-Agent": CHROME})
     assert antwort.status_code == 422, antwort.text
     assert "push_endpoint_invalid" in antwort.text
@@ -316,6 +346,73 @@ def test_die_probemeldung_spricht_die_sprache_des_geraets(admin_client: TestClie
     admin_client.post("/api/push/test", json={"endpoint": browser.endpoint})
 
     assert browser.lesen(postbote.sendungen[-1][1])["title"] == "Test message"
+
+
+@pytest.mark.parametrize(
+    "adressen",
+    [
+        ("10.0.0.5",),
+        ("127.0.0.1",),
+        ("169.254.169.254",),
+        ("100.64.0.7",),
+        ("::1",),
+        ("::ffff:10.0.0.5",),
+        ("fd00::5",),
+        ("64:ff9b::a00:5",),
+        # Eine gute Adresse macht die schlechte daneben nicht gut.
+        ("9.9.9.9", "10.0.0.5"),
+        (),
+    ],
+)
+def test_nichts_geht_ins_eigene_netz(
+    admin_client: TestClient, postbote: Postbote, monkeypatch: pytest.MonkeyPatch, adressen: tuple[str, ...]
+) -> None:
+    """⚠️ Die Adresse des Abonnements kommt vom Benutzer. Zeigt ihr Name ins
+    Heimnetz, darf keine Anfrage hinaus - auch nicht, um einen Status zu melden."""
+    _anmelden(admin_client, Browser())
+    _namen(monkeypatch, *adressen)
+
+    antwort = admin_client.post("/api/push/test", json={}).json()
+    assert antwort["ok"] is False
+    assert "keine Adresse eines Push-Dienstes" in antwort["message"]
+    assert postbote.sendungen == []
+
+
+def test_ein_altes_abonnement_mit_fremder_adresse_bleibt_liegen(
+    admin_client: TestClient, postbote: Postbote
+) -> None:
+    """Was vor der Pruefung gespeichert wurde, wird beim Senden abgefangen."""
+    _anmelden(admin_client, Browser())
+    with SessionLocal() as db:
+        ziel = db.scalars(select(ChannelTarget).where(ChannelTarget.channel == ChannelKind.webpush)).one()
+        ziel.url = "http://9.9.9.9:8080/geheim"
+        db.commit()
+
+    assert admin_client.post("/api/push/test", json={}).json()["ok"] is False
+    assert postbote.sendungen == []
+
+
+def test_die_verbindung_geht_zur_geprueften_adresse(
+    admin_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Einmal nachschlagen, dann genau dorthin - mit dem Namen des Dienstes."""
+    gesehen: list[httpx.Request] = []
+
+    async def abfangen(_self: object, request: httpx.Request) -> httpx.Response:
+        gesehen.append(request)
+        return httpx.Response(201, request=request)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", abfangen)
+    gefragt = _namen(monkeypatch, "9.9.9.9")
+    _anmelden(admin_client, Browser())
+
+    assert admin_client.post("/api/push/test", json={}).json() == {"ok": True, "message": ""}
+
+    assert gefragt == ["push.example.com"]
+    (anfrage,) = gesehen
+    assert anfrage.url.host == "9.9.9.9"
+    assert anfrage.headers["Host"] == "push.example.com"
+    assert anfrage.extensions["sni_hostname"] == "push.example.com"
 
 
 def test_die_probemeldung_ohne_geraet_ist_ein_fehler(admin_client: TestClient) -> None:

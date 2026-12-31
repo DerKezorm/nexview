@@ -30,10 +30,15 @@ und ein neues Paar hiesse, dass sich jedes Geraet neu anmelden muss.
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import ipaddress
 import json
+import socket
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import http_ece
 import httpx
@@ -47,7 +52,6 @@ from .base import (
     ChannelError,
     ChannelGone,
     Notice,
-    check_url,
     lesbar,
 )
 
@@ -124,7 +128,8 @@ async def check(config: WebPushConfig) -> None:
     Ein GET auf die Adresse beim Push-Dienst sagt nichts darueber, ob auf dem
     Geraet etwas ankommt - das sagt nur die Probemeldung.
     """
-    check_url(config.url)
+    if push_adresse(config.url) is None:
+        raise ChannelError("Das ist keine Adresse eines Push-Dienstes.")
 
 
 def absender(public_url: str) -> str:
@@ -216,9 +221,98 @@ def verschluesseln(config: WebPushConfig, notice: Notice) -> bytes:
     )
 
 
+#: NAT64: dahinter steckt eine IPv4-Adresse, womoeglich eine im eigenen Netz.
+_NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+
+
+def _oeffentlich(adresse: str) -> bool:
+    """Ob diese IP-Adresse im Internet liegt und nicht im eigenen Netz."""
+    try:
+        ip = ipaddress.ip_address(adresse.split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address):
+        if any(ip in netz for netz in _NAT64):
+            return False
+        if ip.ipv4_mapped is not None:
+            ip = ip.ipv4_mapped
+    return ip.is_global and not ip.is_multicast
+
+
+def push_adresse(url: str) -> str | None:
+    """Der Rechnername aus der Adresse eines Push-Dienstes - oder ``None``.
+
+    Google, Mozilla, Apple und Microsoft geben alle ``https`` auf dem
+    ueblichen Port heraus. Eine ausgeschriebene Adresse im eigenen Netz
+    faellt schon hier durch; was ein Name bedeutet, zeigt erst ``_anpeilen``.
+    """
+    try:
+        teile = urlsplit(url)
+        host, port = teile.hostname or "", teile.port
+    except ValueError:
+        return None
+    if teile.scheme != "https" or not host or port not in (None, 443):
+        return None
+    if teile.username is not None or teile.password is not None:
+        return None
+    try:
+        ipaddress.ip_address(host.split("%", 1)[0])
+    except ValueError:
+        return host
+    return host if _oeffentlich(host) else None
+
+
+async def _aufloesen(host: str) -> list[str]:
+    treffer = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(str(eintrag[4][0]) for eintrag in treffer))
+
+
+#: Wie aus einem Namen Adressen werden; die Tests setzen hier ihre eigenen ein.
+aufloesen: Callable[[str], Awaitable[list[str]]] = _aufloesen
+
+
+async def _anpeilen(url: str, ziel: str) -> str:
+    """Die eine Adresse, zu der die Verbindung geht - oder ein Fehler.
+
+    ⚠️ **Das Abonnement schickt der Browser, also der Benutzer.** Ohne diese
+    Pruefung liesse jedes Konto Nexview eine Anfrage an einen beliebigen Dienst
+    im Heimnetz schicken und laese an der Probemeldung ab, was dort antwortet.
+    Alle Adressen muessen oeffentlich sein, nicht nur die erste.
+    """
+    host = push_adresse(url)
+    if host is None:
+        raise ChannelError(f"{ziel} ist keine Adresse eines Push-Dienstes.")
+    try:
+        async with asyncio.timeout(TIMEOUT.connect):
+            adressen = await aufloesen(host)
+    except (OSError, UnicodeError) as fehler:
+        raise ChannelError(f"{ziel} war nicht erreichbar.") from fehler
+    if not adressen or not all(_oeffentlich(adresse) for adresse in adressen):
+        raise ChannelError(f"{ziel} ist keine Adresse eines Push-Dienstes.")
+    return adressen[0]
+
+
+class _Festgelegt(httpx.AsyncHTTPTransport):
+    """Verbindet mit genau der geprueften Adresse.
+
+    Ein zweites Nachschlagen koennte etwas anderes ergeben als das erste. Name
+    und Zertifikat bleiben die des Dienstes: ``Host`` steht schon in der
+    Anfrage, den Namen fuer TLS gibt ``sni_hostname`` mit.
+    """
+
+    def __init__(self, adresse: str) -> None:
+        super().__init__()
+        self.adresse = adresse
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        request.extensions = {**request.extensions, "sni_hostname": request.url.raw_host.decode("ascii")}
+        request.url = request.url.copy_with(host=self.adresse)
+        return await super().handle_async_request(request)
+
+
 async def send(config: WebPushConfig, notice: Notice) -> None:
-    check_url(config.url)
     ziel = config.url.split("//", 1)[-1].split("/", 1)[0] or config.url
+    adresse = await _anpeilen(config.url, ziel)
     try:
         inhalt = verschluesseln(config, notice)
         kopf = kopfzeilen(config, notice)
@@ -226,7 +320,9 @@ async def send(config: WebPushConfig, notice: Notice) -> None:
         raise ChannelError(f"Das Abonnement ist unbrauchbar: {fehler}") from fehler
 
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False) as client:
+        async with httpx.AsyncClient(
+            timeout=TIMEOUT, follow_redirects=False, trust_env=False, transport=_Festgelegt(adresse)
+        ) as client:
             antwort = await client.post(config.url, content=inhalt, headers=kopf)
     except httpx.HTTPError as fehler:
         raise ChannelError(lesbar(fehler, ziel)) from fehler

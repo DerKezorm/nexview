@@ -77,6 +77,8 @@ AUSNAHMEN = {
     "4.9.5.0": "Emby-Versionsnummer, an der gemessen wurde",
     "1.2.3.4": "Lehrbuchadresse im Test der Anmeldebremse",
     "9.9.9.9": "Lehrbuchadresse im Test der Anmeldebremse",
+    "100.64.0.7":
+        "Beispiel aus dem geteilten Adressraum der Anbieter (RFC 6598), im Test fuer Web Push",
     "5.4.5.8": "Koordinaten in einem SVG-Pfad",
     "12.2.8.8": "Koordinaten in einem SVG-Pfad",
     "2.65.64.7": "Koordinaten in einem SVG-Pfad",

@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 from ..crypto import encrypt
 from ..models import ChannelKind, ChannelTarget, User
 from . import channel_outbox, channel_targets, channels, notify
+from .channels import webpush as kanal
 from .settings_service import load_settings, save_settings
 
 logger = logging.getLogger("nexview.webpush")
@@ -193,7 +194,7 @@ def anmelden(
 
     Liefert das Ziel und ob dabei die Haken vorbelegt wurden.
     """
-    if not endpoint.startswith(("https://", "http://")):
+    if kanal.push_adresse(endpoint) is None:
         raise UnbrauchbareAdresse(endpoint)
 
     # Vor dem Anlegen zaehlen: Die Abfrage schriebe eine schon hinzugefuegte
